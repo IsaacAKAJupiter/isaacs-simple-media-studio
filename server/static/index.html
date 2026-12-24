@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Isaac's Simple Media Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>Isaac's Simple Media Studio</span>
+        <input id="projectName" class="seg-name" type="text" aria-label="Project name" maxlength="120" hidden>
+      </div>
+      <div class="topbar-actions">
+        <button id="undoBtn" title="Ctrl+Z" disabled>Undo</button>
+        <button id="viewBtn" class="btn-toggle" title="V" disabled>Preview output</button>
+        <button id="fullBtn" title="F" disabled>Fullscreen</button>
+        <button id="projectsBtn">Projects</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-column" id="stageColumn">
+        <div id="stageWrap" class="stage-wrap">
+          <div class="stage-hud">
+            <div class="hud-pill" id="hudHint"></div>
+            <div class="hud-pill" id="hudSize"></div>
+          </div>
+          <canvas id="stage" width="1280" height="720"></canvas>
+          <div id="traceBanner" class="trace-banner" hidden>
+            <span>Draw around the subject, or click point by point</span>
+            <button id="traceDone" class="btn-emerald btn-sm">Finish</button>
+            <button id="traceCancel" class="btn-sm">Cancel</button>
+          </div>
+        </div>
+        <div class="transport-bar">
+          <div class="transport-row">
+            <div class="transport-group">
+              <button id="back1s" class="btn-sm" title="Shift+Left">-1s</button>
+              <button id="back1f" class="btn-sm" title="Left">-1f</button>
+              <button id="playBtn" class="btn-primary" title="Space">Play</button>
+              <button id="fwd1f" class="btn-sm" title="Right">+1f</button>
+              <button id="fwd1s" class="btn-sm" title="Shift+Right">+1s</button>
+              <span id="timeReadout" class="time-readout"></span>
+            </div>
+            <div class="transport-group">
+              <label class="check"><input id="loopCheck" type="checkbox"> Loop section</label>
+              <label class="check"><input id="soundCheck" type="checkbox"> Sound</label>
+            </div>
+          </div>
+          <div id="timelineWrap" class="timeline-container"
+               title="Drag to scrub. Drag a section's ends to trim it. Scroll to zoom, Shift+scroll to move.">
+            <canvas id="timeline"></canvas>
+          </div>
+          <div class="quick-bar">
+            <div class="transport-group">
+              <button id="newBtn" class="btn-emerald btn-sm">New section</button>
+              <button id="inBtn" class="btn-sm" title="I">Set in</button>
+              <button id="outBtn" class="btn-sm" title="O">Set out</button>
+              <button id="splitBtn" class="btn-sm" title="S">Split</button>
+            </div>
+            <div class="shortcut-legend">
+              <span><span class="kbd">←</span> <span class="kbd">→</span> frame</span>
+              <span><span class="kbd">Space</span> play</span>
+              <span><span class="kbd">I</span> <span class="kbd">O</span> in, out</span>
+              <span><span class="kbd">S</span> split</span>
+              <span><span class="kbd">Del</span> delete section</span>
+              <span><span class="kbd">V</span> preview</span>
+              <span><span class="kbd">N</span> next problem</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="sidebar-tabs" id="tabs">
+          <button class="tab-btn" data-tab="subject">Subject</button>
+          <button class="tab-btn" data-tab="look">Crop &amp; look</button>
+          <button class="tab-btn" data-tab="sections">Sections</button>
+          <button class="tab-btn" data-tab="export">Export</button>
+        </div>
+        <div class="sidebar-body" id="panel"></div>
+        <div class="jobs" id="jobs"></div>
+      </aside>
+
+      <div class="start" id="start">
+        <div class="drop">
+          <strong style="font-size:16px">Drop a video, image or GIF here</strong>
+          <span class="hint">It stays on the computer running this app.</span>
+          <input id="fileInput" type="file" accept="video/*,image/*,.mkv,.avi,.mov,.m4v,.ts" hidden>
+          <button id="chooseBtn" class="btn-primary">Choose a file</button>
+          <div id="uploadBar" class="progress-wrap" style="width:100%" hidden>
+            <span id="uploadText" class="hint"></span>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+          </div>
+        </div>
+        <div class="projects" id="projectList"></div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <video id="video" playsinline muted preload="auto" hidden></video>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

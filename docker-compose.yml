@@ -1,0 +1,24 @@
+services:
+  studio:
+    build: .
+    image: isaacs-simple-media-studio
+    init: true
+    ports:
+      # Only this computer can open it. There is no login, so think before widening this;
+      # other host names must also be listed in STUDIO_HOSTS.
+      - "127.0.0.1:${STUDIO_PORT:-8420}:8420"
+    environment:
+      STUDIO_HOSTS: ${STUDIO_HOSTS:-localhost,127.0.0.1}
+    volumes:
+      - ${STUDIO_MODELS:-./checkpoints}:/checkpoints:ro
+      - projects:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  projects:
