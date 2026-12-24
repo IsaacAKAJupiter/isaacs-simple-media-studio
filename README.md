@@ -23,12 +23,21 @@ A self-hosted tool for cutting out and reframing a subject in videos, images and
 
 ## Run with Docker
 
-Uses the example [docker-compose.yml](docker-compose.yml). Docker needs
+Copy the example [docker-compose.yml](docker-compose.yml), or paste it into a tool such as Dockge. Docker needs
 [access to the GPU](https://docs.docker.com/compose/how-tos/gpu-support/).
 
 ```sh
-docker compose up --build
+docker compose up -d
 ```
+
+To use it from other computers, add a `.env` file with the server's address:
+
+```sh
+STUDIO_LISTEN=0.0.0.0
+STUDIO_HOSTS=192.168.1.50
+```
+
+There is no login, so only do this on a network you trust.
 
 ## Run without Docker
 
@@ -43,7 +52,7 @@ pip install --no-build-isolation https://github.com/facebookresearch/sam2/archiv
 python start.py
 ```
 
-Either way, open http://localhost:8420.
+Then open http://localhost:8420.
 
 ## Settings
 
@@ -52,12 +61,12 @@ Optional environment variables. With Docker, put them in a `.env` file.
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `STUDIO_PORT` | Port | `8420` |
-| `STUDIO_HOSTS` | Host names the page can be opened with | `localhost,127.0.0.1` |
+| `STUDIO_HOSTS` | Extra addresses the page can be opened with, separated by commas | none |
+| `STUDIO_LISTEN` | Address to listen on (Docker) | `127.0.0.1` |
 | `STUDIO_MODELS` | Models folder (Docker) | `./checkpoints` |
 | `STUDIO_CHECKPOINTS` | Models folder (without Docker) | `./checkpoints` |
+| `STUDIO_BIND` | Address to listen on (without Docker) | `127.0.0.1` |
 | `STUDIO_DATA` | Projects folder (without Docker) | `./data` |
-
-There is no login, so by default only your own computer can open it.
 
 ## License
 

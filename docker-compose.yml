@@ -1,15 +1,18 @@
 services:
   studio:
-    build: .
-    image: isaacs-simple-media-studio
+    image: ghcr.io/isaacakajupiter/isaacs-simple-media-studio:latest
+    container_name: ism-studio
     init: true
+    restart: unless-stopped
     ports:
-      # Only this computer can open it. There is no login, so think before widening this;
-      # other host names must also be listed in STUDIO_HOSTS.
-      - "127.0.0.1:${STUDIO_PORT:-8420}:8420"
+      # Only this computer can open it. There is no login, so only set STUDIO_LISTEN=0.0.0.0
+      # on a network you trust.
+      - "${STUDIO_LISTEN:-127.0.0.1}:${STUDIO_PORT:-8420}:8420"
     environment:
-      STUDIO_HOSTS: ${STUDIO_HOSTS:-localhost,127.0.0.1}
+      # The address other computers open it with, without the port. Separate several with commas.
+      STUDIO_HOSTS: ${STUDIO_HOSTS:-}
     volumes:
+      # Folder with the SAM 2.1 model files.
       - ${STUDIO_MODELS:-./checkpoints}:/checkpoints:ro
       - projects:/data
     deploy:

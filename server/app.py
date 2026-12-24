@@ -27,7 +27,8 @@ from .store import DATA, NotFound, Project, Track, info_to_json, new_id, write_j
 from .worker import Worker
 
 STATIC = Path(__file__).resolve().parent / "static"
-HOSTS = (os.environ.get("STUDIO_HOSTS") or "localhost,127.0.0.1").split(",")
+HOSTS = ["localhost", "127.0.0.1"]
+HOSTS += [host.strip() for host in os.environ.get("STUDIO_HOSTS", "").split(",") if host.strip()]
 MAX_FRAMES = 18_000  # ten minutes at 30 fps, per tracked section
 
 jobs = Jobs()

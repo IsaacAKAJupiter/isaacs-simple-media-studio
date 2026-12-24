@@ -32,7 +32,8 @@ class ServerTests(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         cls.url = f"http://127.0.0.1:{port}"
-        env = {**os.environ, "STUDIO_DATA": str(cls.dir / "data"), "STUDIO_PORT": str(port)}
+        env = {**os.environ, "STUDIO_DATA": str(cls.dir / "data"), "STUDIO_PORT": str(port),
+               "STUDIO_HOSTS": " studio.example, 10.0.0.5"}
         cls.log = open(cls.dir / "server.log", "w+")
         cls.server = subprocess.Popen(
             [sys.executable, "-W", "ignore", "-m", "server"], cwd=STUDIO, env=env,
@@ -125,6 +126,8 @@ class ServerTests(unittest.TestCase):
     def test_other_sites_are_refused(self):
         self.refused(403, "PUT", "/api/projects?name=x.mp4", b"", {"X-Studio": ""})
         self.refused(400, "GET", "/api/projects", None, {"Host": "evil.example"})
+        for host in ("studio.example", "10.0.0.5:8420", "localhost"):
+            self.raw("GET", "/api/projects", None, {"Host": host}).close()
         self.refused(404, "GET", "/api/projects/..%2f..%2fx")
         self.refused(404, "GET", "/api/projects/not-an-id")
         self.refused(404, "GET", f"/api/projects/{self.project['id']}/exports/..%5cproject.json")
