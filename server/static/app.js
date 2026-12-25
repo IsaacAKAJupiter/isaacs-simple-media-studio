@@ -311,8 +311,12 @@ const MODELS = { tiny: 'Tiny (fastest)', small: 'Small', base_plus: 'Base+ (most
 const baseModel = (model) => model.replace(FAST, '');
 const modelName = (model) => MODELS[baseModel(model)].replace(/ \(.*/, '') + (model.endsWith(FAST) ? ' Fast' : '');
 
+let loadedTimer = null;
 async function checkLoaded() {
-  $('unloadBtn').hidden = !(await api('GET', '/loaded').catch(() => false));
+  const loaded = await api('GET', '/loaded').catch(() => false);
+  $('unloadBtn').hidden = !loaded;
+  clearTimeout(loadedTimer);
+  if (loaded) loadedTimer = setTimeout(checkLoaded, 10000); // it also unloads by itself
 }
 async function unloadModel() {
   try { await api('POST', '/unload'); toast('Model unloaded.'); } catch (error) { toast(error.message); }

@@ -18,6 +18,8 @@ import numpy as np
 from PIL import Image
 
 import engine
+from engine import EngineError
+from server.worker import Worker
 from tests.sample import figure_masks, make_clip
 
 STUDIO = Path(__file__).resolve().parents[1]
@@ -256,6 +258,27 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(self.call("GET", "/api/loaded"))
         fast = self.finish(self.api("POST", "/tracks", {**request, "count": 6, "model": "tiny_fast"}))
         self.assertEqual((fast["result"]["frames"], fast["result"]["model"]), (6, "tiny_fast"))
+
+
+class IdleTests(unittest.TestCase):
+    def test_unloads_when_idle_but_not_while_in_use(self):
+        worker = Worker()
+        self.addCleanup(worker.stop)
+
+        def use():
+            with self.assertRaisesRegex(EngineError, "Unknown model"):
+                worker.call("track", {"model": "none"})
+
+        with worker.lock:
+            use()
+            worker.unload_when_idle(0.01)
+            time.sleep(1.5)
+            self.assertTrue(worker.running)
+        time.sleep(1.5)
+        self.assertFalse(worker.running)
+        with worker.lock:
+            use()
+        self.assertTrue(worker.running)
 
 
 if __name__ == "__main__":

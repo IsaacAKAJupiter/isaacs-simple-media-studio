@@ -66,6 +66,7 @@ Optional environment variables. With Docker, put them in a `.env` file.
 | `STUDIO_LISTEN` | Address to listen on (Docker) | `127.0.0.1` |
 | `STUDIO_MODELS` | Models folder (Docker) | `./checkpoints` |
 | `STUDIO_CHECKPOINTS` | Models folder (without Docker) | `./checkpoints` |
+| `STUDIO_UNLOAD_MINUTES` | Minutes without use before the model leaves the graphics card (`0` = never) | `2` |
 | `STUDIO_PRECISION` | `16` or `32` bit maths, if the automatic choice is slow on your card | `auto` |
 | `STUDIO_BIND` | Address to listen on (without Docker) | `127.0.0.1` |
 | `STUDIO_DATA` | Projects folder (without Docker) | `./data` |

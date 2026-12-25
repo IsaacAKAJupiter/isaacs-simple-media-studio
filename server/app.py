@@ -29,6 +29,7 @@ from .worker import Worker
 STATIC = Path(__file__).resolve().parent / "static"
 HOSTS = ["localhost", "127.0.0.1"]
 HOSTS += [host.strip() for host in os.environ.get("STUDIO_HOSTS", "").split(",") if host.strip()]
+UNLOAD_MINUTES = float(os.environ.get("STUDIO_UNLOAD_MINUTES") or 2)  # 0 keeps the model loaded
 MAX_FRAMES = 18_000  # ten minutes at 30 fps, per tracked section
 
 jobs = Jobs()
@@ -38,6 +39,7 @@ worker = Worker()
 @asynccontextmanager
 async def _lifespan(_):
     (DATA / "projects").mkdir(parents=True, exist_ok=True)
+    worker.unload_when_idle(UNLOAD_MINUTES)
     yield
     worker.stop()
 

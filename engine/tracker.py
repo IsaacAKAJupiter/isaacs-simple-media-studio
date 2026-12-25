@@ -348,6 +348,11 @@ def _check_thread() -> None:
         raise EngineError("On Windows with Python 3.15, tracking must run on a process's main thread.")
 
 
+def measured_precision() -> str | None:
+    """What was measured in this process, as a STUDIO_PRECISION value."""
+    return None if _faster_half is None else "16" if _faster_half else "32"
+
+
 def _chosen_precision() -> bool | None:
     value = os.environ.get("STUDIO_PRECISION") or "auto"
     if value not in ("auto", "16", "32"):

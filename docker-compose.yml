@@ -11,6 +11,8 @@ services:
     environment:
       # The address other computers open it with, without the port. Separate several with commas.
       STUDIO_HOSTS: ${STUDIO_HOSTS:-}
+      # Minutes without use before the model leaves the graphics card. 0 keeps it loaded.
+      STUDIO_UNLOAD_MINUTES: ${STUDIO_UNLOAD_MINUTES:-2}
       # auto, 16 or 32. See the README.
       STUDIO_PRECISION: ${STUDIO_PRECISION:-auto}
     volumes:

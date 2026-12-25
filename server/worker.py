@@ -10,6 +10,7 @@ import multiprocessing
 import os
 import shutil
 import threading
+import time
 import traceback
 from pathlib import Path
 from typing import Callable
@@ -28,8 +29,8 @@ _context = multiprocessing.get_context("spawn")
 
 
 class _Service:
-    def __init__(self, report: Callable, should_cancel: Callable[[], bool]):
-        self.report, self.should_cancel = report, should_cancel
+    def __init__(self, report: Callable, should_cancel: Callable[[], bool], learned: Callable):
+        self.report, self.should_cancel, self.learned = report, should_cancel, learned
         self.tracker = None
         self.session = None
         self.session_key = None
@@ -42,6 +43,7 @@ class _Service:
                 self.tracker.close()
             self.tracker = None
             self.tracker = engine.Tracker(model)
+            self.learned(engine.tracker.measured_precision())
         return self.tracker
 
     def close_session(self) -> None:
@@ -134,7 +136,10 @@ def _prompt(data: dict, track_dir: str | None = None) -> FramePrompt:
 
 
 def _main(connection, cancel) -> None:
-    service = _Service(lambda *p: connection.send(("progress", p)), cancel.is_set)
+    service = _Service(
+        lambda *p: connection.send(("progress", p)), cancel.is_set,
+        lambda precision: connection.send(("precision", precision)),
+    )
     while True:
         try:
             operation, args = connection.recv()
@@ -161,6 +166,7 @@ class Worker:
         self.lock = threading.Lock()  # one request at a time
         self._process = self._connection = None
         self._cancel = _context.Event()
+        self._last_used = 0.0
 
     def call(
         self,
@@ -188,6 +194,9 @@ class Worker:
                 kind, value = self._connection.recv()
                 if kind == "progress":
                     on_progress(*value)
+                elif kind == "precision":
+                    if value:  # the next tracking process need not measure again
+                        os.environ["STUDIO_PRECISION"] = value
                 elif kind == "done":
                     return value
                 elif kind == "cancelled":
@@ -197,6 +206,23 @@ class Worker:
         except (EOFError, OSError):
             self._process = None
             raise EngineError("The tracking process stopped unexpectedly. Try again.") from None
+        finally:
+            self._last_used = time.monotonic()
+
+    def unload_when_idle(self, minutes: float) -> None:
+        """From now on, give back the graphics memory after this long without use."""
+        def watch() -> None:
+            while True:
+                time.sleep(min(5, minutes * 15))
+                if self.running and self.lock.acquire(blocking=False):
+                    try:
+                        if time.monotonic() - self._last_used > minutes * 60:
+                            self.stop()
+                    finally:
+                        self.lock.release()
+
+        if minutes > 0:
+            threading.Thread(target=watch, daemon=True).start()
 
     @property
     def running(self) -> bool:
