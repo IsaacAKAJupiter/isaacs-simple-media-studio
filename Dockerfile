@@ -1,6 +1,8 @@
 # NVIDIA GPU support included. Models and projects stay outside the image:
 # see docker-compose.yml.
-FROM python:3.12-slim
+# The exact base image is named so that unchanged layers stay the same between releases, and an
+# update downloads only what changed.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \

@@ -7,12 +7,12 @@ from .masks import MaskTrack, Problem, RefineSettings, ShapeTrack, find_problems
 from .media import (
     Clip, VideoInfo, extract_frames, make_proxy, open_clip, probe, section_frames, tracking_size,
 )
-from .prompts import CHECKPOINTS, MODELS, FramePrompt
+from .prompts import CHECKPOINTS, FAST, MODELS, FramePrompt
 from .render import ExportSettings, export_clip, output_size
 from .scenes import find_cuts, scene_scores
 
 __all__ = [
-    "CHECKPOINTS", "MODELS", "Cancelled", "Clip", "EngineError", "ExportSettings", "FramePrompt", "MaskTrack",
+    "CHECKPOINTS", "FAST", "MODELS", "Cancelled", "Clip", "EngineError", "ExportSettings", "FramePrompt", "MaskTrack",
     "Problem", "RefineSettings", "ShapeTrack", "TrackSession", "Tracker", "VideoInfo",
     "adjust_boxes", "crop_boxes", "export_clip", "extract_frames", "find_cuts", "find_problems",
     "import_image", "keyframe_boxes", "make_proxy", "open_clip", "output_size", "probe", "refine", "scene_scores",

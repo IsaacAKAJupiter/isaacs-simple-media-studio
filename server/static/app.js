@@ -272,6 +272,8 @@ async function updatePreview() {
     note(error.message);
     if (error.status === 409) previewKey = '';
     draw();
+  } finally {
+    checkLoaded();
   }
 }
 // An image has nothing to track over time, so its outline follows the marks by itself.
@@ -302,6 +304,21 @@ function greyToAlpha(picture) {
   return c;
 }
 
+// --- The model ---
+
+const FAST = '_fast';
+const MODELS = { tiny: 'Tiny (fastest)', small: 'Small', base_plus: 'Base+ (most careful)' };
+const baseModel = (model) => model.replace(FAST, '');
+const modelName = (model) => MODELS[baseModel(model)].replace(/ \(.*/, '') + (model.endsWith(FAST) ? ' Fast' : '');
+
+async function checkLoaded() {
+  $('unloadBtn').hidden = !(await api('GET', '/loaded').catch(() => false));
+}
+async function unloadModel() {
+  try { await api('POST', '/unload'); toast('Model unloaded.'); } catch (error) { toast(error.message); }
+  checkLoaded();
+}
+
 // --- Jobs ---
 
 const handled = new Set();
@@ -324,7 +341,7 @@ async function poll() {
       if (job.status === 'done') await finished(job);
     }
     renderJobs();
-    if (wasBusy && !found.some((j) => j.kind !== 'export' && isActive(j))) refresh();
+    if (wasBusy && !found.some((j) => j.kind !== 'export' && isActive(j))) { refresh(); checkLoaded(); }
     if (found.some(isActive)) polling = setTimeout(poll, 500);
   } catch (error) {
     toast(error.message);
@@ -680,8 +697,12 @@ const panels = {
     const track = trackOf(sec);
     const pending = pendingFrames(sec);
     const busy = busyWith(sec);
-    const models = S.models.map((m) => [m, { tiny: 'Tiny (fastest)', small: 'Small', base_plus: 'Base+ (most careful)' }[m]]);
-    const pickModel = choice('Model', S.model, models, (v) => { S.model = v; commit(); });
+    const fast = S.model.endsWith(FAST);
+    const setModel = (name, quick) => { S.model = name + (quick ? FAST : ''); commit(); };
+    const pickModel = [
+      choice('Model', baseModel(S.model), S.models.map((m) => [m, MODELS[m]]), (v) => setModel(v, fast)),
+      !isStill() && check('Fast, with rougher edges', fast, (on) => setModel(baseModel(S.model), on)),
+    ];
     const usable = track && covers(track, sec);
     const marked = Object.keys(sec.marks).map(Number).filter((f) => inside(sec, f));
     const spots = problems(sec);
@@ -713,7 +734,7 @@ const panels = {
         usable && h('details', {}, h('summary', { className: 'hint' }, 'Start over'),
           pickModel,
           button('Track again from all marks', () => trackSection(sec), 'btn-sm', { disabled: busy || !marked.length })),
-        hint(usable ? `Tracked with ${track.model}. ${versions - 1 ? `${versions - 1} fix${versions > 2 ? 'es' : ''} applied.` : ''}`
+        hint(usable ? `Tracked with ${modelName(track.model)}. ${versions - 1 ? `${versions - 1} fix${versions > 2 ? 'es' : ''} applied.` : ''}`
           : `${sec.count} frames, ${seconds(sec.count).toFixed(1)}s.`)),
       usable && card('Spots to check',
         spots.length ? h('div', { className: 'chips' }, spots.slice(0, 60).map((p) =>
@@ -950,7 +971,7 @@ async function openProject(id) {
   S.sections = (state.sections && state.sections.length) || project.state ? state.sections || [] : [makeSection(0, project.frames, isStill() ? 'Image' : 'Section 1')];
   S.sections = S.sections.map(fillIn);
   S.activeId = state.activeId || (S.sections[0] && S.sections[0].id) || null;
-  S.model = S.models.includes(state.model) ? state.model : S.models[0] || 'tiny';
+  S.model = S.models.includes(baseModel(state.model || '')) ? state.model : S.models[0] || 'tiny';
   for (const sec of S.sections) {
     if (!S.tracks.has(sec.track)) sec.track = null;
     // Pick up tracking that finished while the page was closed.
@@ -1041,6 +1062,8 @@ $('projectName').onchange = async (e) => {
   await request('PATCH', here(), { name }).then(() => { S.project.name = name; }, (error) => toast(error.message));
 };
 $('undoBtn').onclick = undo;
+$('unloadBtn').onclick = unloadModel;
+window.addEventListener('focus', checkLoaded);
 $('viewBtn').onclick = () => setOutput(!S.output);
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -1101,5 +1124,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 S.models = await api('GET', '/models').catch((e) => { toast(e.message); return []; });
+checkLoaded();
 if (/^#[0-9a-f]{12}$/.test(location.hash)) openProject(location.hash.slice(1));
 else showProjects();

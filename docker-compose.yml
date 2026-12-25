@@ -11,6 +11,8 @@ services:
     environment:
       # The address other computers open it with, without the port. Separate several with commas.
       STUDIO_HOSTS: ${STUDIO_HOSTS:-}
+      # auto, 16 or 32. See the README.
+      STUDIO_PRECISION: ${STUDIO_PRECISION:-auto}
     volumes:
       # Folder with the SAM 2.1 model files.
       - ${STUDIO_MODELS:-./checkpoints}:/checkpoints:ro

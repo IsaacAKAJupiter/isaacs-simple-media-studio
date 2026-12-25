@@ -12,6 +12,7 @@ A self-hosted tool for cutting out and reframing a subject in videos, images and
 - Crop that follows the subject, for vertical, square or custom sizes
 - Automatic scene cuts, manual keyframes and simple mask shapes
 - Opens most video formats, PNG, JPEG, WebP and GIF
+- *Fast* mode for quicker tracking, and a button to free the graphics memory
 
 ## Requirements
 
@@ -65,6 +66,7 @@ Optional environment variables. With Docker, put them in a `.env` file.
 | `STUDIO_LISTEN` | Address to listen on (Docker) | `127.0.0.1` |
 | `STUDIO_MODELS` | Models folder (Docker) | `./checkpoints` |
 | `STUDIO_CHECKPOINTS` | Models folder (without Docker) | `./checkpoints` |
+| `STUDIO_PRECISION` | `16` or `32` bit maths, if the automatic choice is slow on your card | `auto` |
 | `STUDIO_BIND` | Address to listen on (without Docker) | `127.0.0.1` |
 | `STUDIO_DATA` | Projects folder (without Docker) | `./data` |
 

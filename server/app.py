@@ -66,6 +66,22 @@ def models() -> list[str]:
     return [name for name, (file, _) in engine.MODELS.items() if (engine.CHECKPOINTS / file).is_file()]
 
 
+@app.get("/api/loaded")
+def model_loaded() -> bool:
+    return worker.running
+
+
+@app.post("/api/unload")
+def unload_model() -> None:
+    """Ending the tracking process gives back all its graphics memory. It restarts when needed."""
+    if not worker.lock.acquire(timeout=0.5):
+        raise HTTPException(409, "The model is in use. Wait for tracking to finish, or cancel it.")
+    try:
+        worker.stop()
+    finally:
+        worker.lock.release()
+
+
 @app.get("/api/projects")
 def list_projects() -> list[dict]:
     found = [Project(p.parent.name).summary() for p in (DATA / "projects").glob("*/project.json")]

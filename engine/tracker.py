@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -9,6 +10,7 @@ from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
 import cv2
@@ -19,7 +21,7 @@ from PIL import Image
 from .errors import Cancelled, EngineError
 from .masks import MaskTrack
 from .media import Clip, Progress, ShouldCancel
-from .prompts import CHECKPOINTS, MODELS, FramePrompt
+from .prompts import CHECKPOINTS, FAST, MODELS, FramePrompt
 
 _URL = "https://dl.fbaipublicfiles.com/segment_anything_2/092824/"
 
@@ -27,6 +29,9 @@ _URL = "https://dl.fbaipublicfiles.com/segment_anything_2/092824/"
 _MEMORY_FRAMES = 16
 # A re-track stops once it has matched the old masks this closely for this many frames.
 _SETTLED_IOU, _SETTLED_FRAMES = 0.985, 8
+_FAST_SIZE = 512  # SAM 2 normally works at 1024
+
+_faster_half: bool | None = None  # which precision suits this card, once measured
 
 
 class _LazyFrames:
@@ -82,15 +87,19 @@ class Tracker:
     def __init__(
         self, model: str = "tiny", checkpoints: str | Path | None = None, half: bool | None = None
     ):
-        """half forces 16-bit (True) or 32-bit (False) maths; by default the faster one is used."""
-        if model not in MODELS:
+        """half forces 16-bit (True) or 32-bit (False) maths. Otherwise STUDIO_PRECISION decides,
+        or the faster one is used. Add FAST to the model's name for half resolution."""
+        name = model.removesuffix(FAST)
+        if name not in MODELS:
             raise EngineError(f"Unknown model '{model}'. Choose from: {', '.join(MODELS)}.")
         _check_thread()
+        if half is None:
+            half = _chosen_precision()
         self.model = model
         self.lock = threading.RLock()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         folder = Path(checkpoints or CHECKPOINTS)
-        filename, config = MODELS[model]
+        filename, config = MODELS[name]
         path = folder / filename
         if not path.is_file():
             raise EngineError(f"Model file not found: {path}. Download it from {_URL}{filename}")
@@ -100,8 +109,13 @@ class Tracker:
 
         self._sam2_video = sam2_video
         sam2_video.tqdm = lambda items, **_: items  # progress is reported through callbacks
-        self.predictor = build_sam2_video_predictor(config, str(path), device=self.device)
-        self.half = self.device.type == "cuda" and (_half_is_faster() if half is None else half)
+        self.predictor = build_sam2_video_predictor(
+            config, str(path), device=self.device,
+            hydra_overrides_extra=[f"++model.image_size={_FAST_SIZE}"] if name != model else [],
+        )
+        self.half = False
+        if self.device.type == "cuda":
+            self.half = self._half_is_faster() if half is None else half
 
     def open(self, clip: Clip, low_vram: bool = False) -> "TrackSession":
         return TrackSession(self, clip, low_vram)
@@ -116,6 +130,35 @@ class Tracker:
         if self.half:
             return torch.autocast("cuda", dtype=torch.float16)
         return nullcontext()
+
+    def _half_is_faster(self) -> bool:
+        """Track a few blank frames both ways, once per process.
+
+        Timing a single calculation is not enough: 16-bit wins that on a GTX 1060, yet the whole
+        model runs 11x slower there.
+        """
+        global _faster_half
+        if torch.cuda.get_device_capability()[0] < 7:
+            return False  # GTX 10 cards and older; measuring takes them half a minute
+        if _faster_half is None:
+            size = self.predictor.image_size
+            clip = SimpleNamespace(frames_dir="", height=size, width=size)
+            box = np.array((0.3, 0.3, 0.7, 0.7), np.float32) * size
+            timings = []
+            try:
+                for self.half in (False, True):
+                    with torch.inference_mode(), self.inference():
+                        state = self.new_state(clip, torch.zeros(3, 3, size, size), False)
+                        self.predictor.add_new_points_or_box(state, 0, 1, box=box)
+                        ends = []
+                        for _ in self.predictor.propagate_in_video(state):
+                            torch.cuda.synchronize()
+                            ends.append(time.perf_counter())
+                    timings.append(min(np.diff(ends)))
+            except torch.cuda.OutOfMemoryError:
+                return False  # tracking itself uses less memory when it runs out
+            _faster_half = bool(timings[1] < timings[0])
+        return _faster_half
 
     def new_state(self, clip: Clip, frames: _LazyFrames, offload: bool) -> dict:
         original = self._sam2_video.load_video_frames
@@ -305,19 +348,11 @@ def _check_thread() -> None:
         raise EngineError("On Windows with Python 3.15, tracking must run on a process's main thread.")
 
 
-def _half_is_faster() -> bool:
-    """Time both. GTX 16-series cards have no tensor cores and run 16-bit maths about 5x slower."""
-    timings = []
-    for dtype in (torch.float16, torch.float32):
-        a = torch.ones(1024, 1024, device="cuda", dtype=dtype)
-        a @ a  # the first call includes setup
-        torch.cuda.synchronize()
-        begin = time.perf_counter()
-        for _ in range(10):
-            a @ a
-        torch.cuda.synchronize()
-        timings.append(time.perf_counter() - begin)
-    return timings[0] < timings[1]
+def _chosen_precision() -> bool | None:
+    value = os.environ.get("STUDIO_PRECISION") or "auto"
+    if value not in ("auto", "16", "32"):
+        raise EngineError(f"STUDIO_PRECISION must be auto, 16 or 32, not '{value}'.")
+    return None if value == "auto" else value == "16"
 
 
 def _keep_point(mask: np.ndarray, excluded: tuple) -> tuple[float, float]:

@@ -243,8 +243,19 @@ class ServerTests(unittest.TestCase):
         self.assertIn("no fix", self.refused(400, "POST", f"{base}/tracks/{track['id']}/undo"))
 
         job = self.api("POST", "/tracks", request)
+        self.assertTrue(self.call("GET", "/api/loaded"))
+        for _ in range(100):  # until it holds the model
+            if any(j["id"] == job["id"] and j["status"] == "running" for j in self.api("GET", "/jobs")):
+                break
+            time.sleep(0.05)
+        self.assertIn("in use", self.refused(409, "POST", "/api/unload"))
         self.raw("POST", f"/api/jobs/{job['id']}/cancel").close()
         self.finish(job, expect="cancelled")
+
+        self.raw("POST", "/api/unload").close()
+        self.assertFalse(self.call("GET", "/api/loaded"))
+        fast = self.finish(self.api("POST", "/tracks", {**request, "count": 6, "model": "tiny_fast"}))
+        self.assertEqual((fast["result"]["frames"], fast["result"]["model"]), (6, "tiny_fast"))
 
 
 if __name__ == "__main__":

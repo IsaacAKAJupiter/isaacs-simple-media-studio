@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -104,6 +105,28 @@ class TrackerTests(unittest.TestCase):
                     job.result()
             else:
                 self.assertGreater(iou(job.result()[20], self.truth(20)), 0.8)
+
+    def test_fast_mode_tracks_and_fixes(self):
+        tracker = engine.Tracker("tiny" + engine.FAST)
+        self.addCleanup(tracker.close)
+        with tracker.open(self.clip) as session:
+            track = session.track([self.prompt(10)])
+            scores = [iou(track[i], self.truth(i)) for i in range(len(track))]
+            self.assertGreater(min(scores), 0.8, scores)
+            fix = self.prompt(14).correcting(track)
+            fixed, _ = session.retrack(track, [self.prompt(10), fix], 14)
+            self.assertGreater(iou(fixed[14], self.truth(14)), 0.8)
+
+    def test_precision_setting(self):
+        for value, half in (("16", True), ("32", False), ("auto", None), ("", None)):
+            with patch.dict("os.environ", STUDIO_PRECISION=value):
+                self.assertEqual(engine.tracker._chosen_precision(), half)
+        with patch.dict("os.environ", STUDIO_PRECISION="8"), self.assertRaises(engine.EngineError):
+            engine.Tracker("tiny")
+
+    def test_old_cards_use_32_bit(self):
+        with patch("torch.cuda.get_device_capability", return_value=(6, 1)):
+            self.assertFalse(self.tracker._half_is_faster())
 
     def test_bad_prompts(self):
         dot = ((5.0, 5.0),)

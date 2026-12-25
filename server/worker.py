@@ -198,7 +198,13 @@ class Worker:
             self._process = None
             raise EngineError("The tracking process stopped unexpectedly. Try again.") from None
 
+    @property
+    def running(self) -> bool:
+        process = self._process
+        return process is not None and process.is_alive()
+
     def stop(self) -> None:
-        if self._process and self._process.is_alive():
+        if self.running:
             self._process.terminate()
             self._process.join(5)
+        self._process = None

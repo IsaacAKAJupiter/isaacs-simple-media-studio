@@ -22,6 +22,8 @@ MODELS = {
     "small": ("sam2.1_hiera_small.pt", "configs/sam2.1/sam2.1_hiera_s.yaml"),
     "base_plus": ("sam2.1_hiera_base_plus.pt", "configs/sam2.1/sam2.1_hiera_b+.yaml"),
 }
+# Added to a model's name to run it at half resolution: about 5x faster, with rougher edges.
+FAST = "_fast"
 
 
 @dataclass(frozen=True)
